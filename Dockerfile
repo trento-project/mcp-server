@@ -42,7 +42,7 @@ ARG OS_VER
 ARG PORT
 ARG VERSION
 
-COPY --from=builder /go/src/github.com/trento-project/mcp-server/bin/${GOOS}-${GOARCH}/mcp-server-trento /mcp-server-trento
+COPY --from=builder /go/src/github.com/trento-project/mcp-server/bin/${GOOS}-${GOARCH}/mcp-server-trento /usr/bin/mcp-server-trento
 
 # Define labels according to https://en.opensuse.org/Building_derived_containers
 # labelprefix=com.suse.trento
@@ -68,4 +68,4 @@ USER 1001
 
 EXPOSE ${PORT}/tcp
 
-ENTRYPOINT [ "/mcp-server-trento" ]
+ENTRYPOINT [ "/usr/bin/mcp-server-trento" ]
