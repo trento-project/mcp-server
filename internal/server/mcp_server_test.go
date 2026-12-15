@@ -345,7 +345,7 @@ func TestWithStatelessAuthMiddleware(t *testing.T) {
 	}
 }
 
-// TestWithAuthMiddlewareLegacySessionCaching exercises the legacy (non-stateless) auth flow
+// TestWithAuthMiddlewareLegacySessionCaching exercises the legacy (opt-in via --stateful) auth flow
 // end-to-end over real HTTP: the bearer token is only sent once, on 'initialize', and must be
 // replayed by the server on a later 'tools/call' within the same Mcp-Session-Id - without the
 // client resending the header. This is the behavior withStatelessAuthMiddleware intentionally
@@ -368,7 +368,7 @@ func TestWithAuthMiddlewareLegacySessionCaching(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	srv := server.CreateMCPServer(ctx, &server.ServeOptions{Name: "test", Version: "v1"})
+	srv := server.CreateMCPServer(ctx, &server.ServeOptions{Name: "test", Version: "v1", Stateful: true})
 
 	var (
 		mu             sync.Mutex
@@ -423,7 +423,7 @@ func TestWithAuthMiddlewareLegacySessionCaching(t *testing.T) {
 	require.Equal(t, http.StatusOK, initResp.StatusCode)
 
 	sessionID := initResp.Header.Get("Mcp-Session-Id")
-	require.NotEmpty(t, sessionID, "non-stateless mode must issue a session id")
+	require.NotEmpty(t, sessionID, "stateful mode must issue a session id")
 	require.NoError(t, initResp.Body.Close())
 
 	notifyResp := post(
@@ -831,7 +831,7 @@ func TestHandleMCPServerRun(t *testing.T) {
 	tests := []struct {
 		name        string
 		transport   utils.TransportType
-		stateless   bool
+		stateful    bool
 		path        string
 		expectErr   bool
 		errContains string
@@ -843,9 +843,9 @@ func TestHandleMCPServerRun(t *testing.T) {
 			expectErr: false,
 		},
 		{
-			name:      "should start and stop stateless streamable transport",
+			name:      "should start and stop stateful streamable transport",
 			transport: utils.TransportStreamable,
-			stateless: true,
+			stateful:  true,
 			path:      "/mcp",
 			expectErr: false,
 		},
@@ -860,13 +860,6 @@ func TestHandleMCPServerRun(t *testing.T) {
 			transport:   "invalid-transport",
 			expectErr:   true,
 			errContains: "invalid transport type",
-		},
-		{
-			name:        "should fail combining sse transport with stateless mode",
-			transport:   utils.TransportSSE,
-			stateless:   true,
-			expectErr:   true,
-			errContains: "stateless",
 		},
 		{
 			name:        "should fail if port is in use for streamable",
@@ -906,7 +899,7 @@ func TestHandleMCPServerRun(t *testing.T) {
 			serveOpts := &server.ServeOptions{
 				Port:      port,
 				Transport: tt.transport,
-				Stateless: tt.stateless,
+				Stateful:  tt.stateful,
 			}
 
 			if tt.expectErr {
@@ -2104,4 +2097,27 @@ func TestComplexQueryParameters(t *testing.T) {
 
 func ptr[T any](v T) *T {
 	return &v
+}
+
+func TestServeOptionsIsStateful(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		opts     server.ServeOptions
+		expected bool
+	}{
+		{name: "streamable is stateless by default", opts: server.ServeOptions{Transport: utils.TransportStreamable}, expected: false},
+		{name: "streamable with the stateful flag", opts: server.ServeOptions{Transport: utils.TransportStreamable, Stateful: true}, expected: true},
+		{name: "sse is always stateful", opts: server.ServeOptions{Transport: utils.TransportSSE}, expected: true},
+		{name: "sse with the stateful flag", opts: server.ServeOptions{Transport: utils.TransportSSE, Stateful: true}, expected: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.expected, server.IsStateful(&tt.opts))
+		})
+	}
 }
