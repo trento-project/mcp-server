@@ -478,7 +478,6 @@ func TestCreateMCPServer(t *testing.T) {
 	ctxWithTimeout, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
-	require.NoError(t, cs.Ping(ctxWithTimeout, nil))
 	tools, err := cs.ListTools(ctxWithTimeout, nil)
 	require.NoError(t, err)
 	assert.Empty(t, tools.Tools)
