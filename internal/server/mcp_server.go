@@ -499,13 +499,13 @@ func startServer(
 	transportType utils.TransportType,
 	errChan chan<- error,
 ) *http.Server {
-	httpSrv := &http.Server{
+	httpSrv := &http.Server{ //nolint:gosec // TODO(agamez): consider adding a ReadHeaderTimeout
 		Addr:    listenAddr,
 		Handler: handler,
 		// The WriteTimeout needs to be longer than the MCP KeepAlive interval (30s)
 		// to prevent the server from prematurely closing long-lived SSE/Streamable connections.
 		WriteTimeout:      0 * time.Second,
-		ReadHeaderTimeout: 0 * time.Second, //nolint:gosec // TODO(agamez): consider adding a timeout
+		ReadHeaderTimeout: 0 * time.Second,
 	}
 
 	go func() {
