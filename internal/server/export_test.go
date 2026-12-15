@@ -14,6 +14,7 @@ var (
 	CreateReadinessChecker      = createReadinessChecker
 	CreateSingleOASHealthCheck  = createSingleOASHealthCheck
 	HandleMCPServerRun          = handleMCPServerRun
+	IsStateful                  = (*ServeOptions).isStateful
 	HandleToolsRegistration     = handleToolsRegistration
 	LoadOpenAPISpec             = loadOpenAPISpec
 	LoadOpenAPISpecFromURL      = loadOpenAPISpecFromURL

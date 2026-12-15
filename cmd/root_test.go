@@ -39,6 +39,7 @@ func TestExecute(t *testing.T) {
 				"--insecure-skip-tls-verify",
 				"--oas-path", "/tmp/api.json",
 				"--port", "9090",
+				"--stateful",
 				"--tag-filter", "A,B",
 				"--transport", "sse",
 				"--trento-url", "http://trento.example.com",
@@ -53,6 +54,7 @@ func TestExecute(t *testing.T) {
 				InsecureSkipTLSVerify: true,
 				OASPath:               []string{"/tmp/api.json"},
 				Port:                  9090,
+				Stateful:              true,
 				TagFilter:             []string{"A", "B"},
 				Transport:             utils.TransportSSE,
 				TrentoURL:             "http://trento.example.com",
@@ -61,6 +63,22 @@ func TestExecute(t *testing.T) {
 		{
 			name: "default values",
 			args: []string{"--trento-url", "http://trento.example.com"},
+			expConf: server.ServeOptions{
+				AutodiscoveryPaths: []string{"/api/all/openapi", "/wanda/api/all/openapi"},
+				EnableHealthCheck:  false,
+				HeaderName:         "Authorization",
+				HealthAPIPath:      "/api/healthz",
+				HealthPort:         8080,
+				OASPath:            []string{},
+				Port:               5000,
+				TagFilter:          []string{"MCP"},
+				Transport:          utils.TransportStreamable,
+				TrentoURL:          "http://trento.example.com",
+			},
+		},
+		{
+			name: "deprecated stateless flag is accepted and ignored",
+			args: []string{"--stateless", "--trento-url", "http://trento.example.com"},
 			expConf: server.ServeOptions{
 				AutodiscoveryPaths: []string{"/api/all/openapi", "/wanda/api/all/openapi"},
 				EnableHealthCheck:  false,
@@ -186,6 +204,7 @@ func TestConfigureCLI(t *testing.T) {
 				"HEADER_NAME": "X-Test-Header",
 				"OAS_PATH":    []string{"/tmp/oas.json"},
 				"PORT":        1234,
+				"STATEFUL":    true,
 				"TAG_FILTER":  []string{"C", "D"},
 				"TRANSPORT":   "sse",
 				"TRENTO_URL":  "http://trento.test",
@@ -197,6 +216,7 @@ func TestConfigureCLI(t *testing.T) {
 				HealthPort:         8080,
 				OASPath:            []string{"/tmp/oas.json"},
 				Port:               1234,
+				Stateful:           true,
 				TagFilter:          []string{"C", "D"},
 				Transport:          utils.TransportSSE,
 				TrentoURL:          "http://trento.test",
@@ -278,14 +298,14 @@ func TestConfigureCLI(t *testing.T) {
 			errContains:   "either a Trento URL or at least one OAS path must be provided",
 		},
 		{
-			name: "stateless combined with sse transport should fail",
+			name: "deprecated stateless combined with stateful should fail",
 			viperSettings: map[string]any{
 				"STATELESS":  true,
-				"TRANSPORT":  "sse",
+				"STATEFUL":   true,
 				"TRENTO_URL": "http://trento.example.com",
 			},
 			expectError: true,
-			errContains: "stateless",
+			errContains: "cannot be used together",
 		},
 	}
 
@@ -529,7 +549,7 @@ func TestFlagConfigs(t *testing.T) {
 	configs := cmd.FlagConfigs()
 
 	// Verify we have the expected number of configs
-	assert.Len(t, configs, 14)
+	assert.Len(t, configs, 15)
 
 	// Test basic properties of each flag configuration
 	expectedFlags := []struct {
@@ -546,6 +566,7 @@ func TestFlagConfigs(t *testing.T) {
 		{"INSECURE_SKIP_TLS_VERIFY", "insecure-skip-tls-verify", "i"},
 		{"OAS_PATH", "oas-path", "P"},
 		{"PORT", "port", "p"},
+		{"STATEFUL", "stateful", ""},
 		{"STATELESS", "stateless", "s"},
 		{"TAG_FILTER", "tag-filter", "f"},
 		{"TRANSPORT", "transport", "t"},

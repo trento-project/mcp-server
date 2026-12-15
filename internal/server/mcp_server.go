@@ -77,10 +77,10 @@ func createMCPServer(ctx context.Context, serveOpts *ServeOptions) *mcp.Server {
 	srv := mcp.NewServer(impl, opts)
 
 	// Add authentication middleware FIRST - it must run before tool execution
-	if serveOpts.Stateless {
-		srv.AddReceivingMiddleware(withStatelessAuthMiddleware())
-	} else {
+	if serveOpts.isStateful() {
 		srv.AddReceivingMiddleware(withAuthMiddleware())
+	} else {
+		srv.AddReceivingMiddleware(withStatelessAuthMiddleware())
 	}
 
 	// Add logging middleware
@@ -467,17 +467,11 @@ func handleMCPServerRun(
 	// Depending on the chosen transport, we handle the MCP server startup.
 	switch serveOpts.Transport {
 	case utils.TransportSSE:
-		if serveOpts.Stateless {
-			return nil, errors.New(
-				"the sse transport is deprecated and cannot be used together with stateless mode; use streamable",
-			)
-		}
-
 		mcpServer, err = startSSEServer(ctx, srv, listenAddr, serveOpts.HeaderName, serverErrChan)
 
 	case utils.TransportStreamable:
 		mcpServer, err = startStreamableHTTPServer(
-			ctx, srv, listenAddr, serveOpts.HeaderName, serveOpts.Stateless, serverErrChan,
+			ctx, srv, listenAddr, serveOpts.HeaderName, !serveOpts.isStateful(), serverErrChan,
 		)
 
 	default:
