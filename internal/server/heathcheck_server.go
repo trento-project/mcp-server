@@ -262,10 +262,9 @@ func checkMCPServer(ctx context.Context, serveOpts *ServeOptions) error {
 		_ = session.Close()
 	}()
 
-	// Perform a ping to verify the server is responding properly
-	err = session.Ping(checkCtx, nil)
+	_, err = session.ListTools(checkCtx, nil)
 	if err != nil {
-		return fmt.Errorf("MCP server ping failed: %w", err)
+		return fmt.Errorf("MCP server tools listing failed: %w", err)
 	}
 
 	return nil
