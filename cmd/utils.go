@@ -51,6 +51,16 @@ func setFlags(cmd *cobra.Command) {
 	// Define and bind the flags with viper
 	createAndBindFlags(flagConfigs, cmd)
 
+	// Stateless is now the default mode, so the flag is kept only for backwards compatibility.
+	// Marking it as deprecated hides it from the help and prints the notice when it is used.
+	err := cmd.Flags().MarkDeprecated(
+		"stateless",
+		"stateless is now the default mode, use --stateful to enable the legacy stateful (session-based) mode",
+	)
+	if err != nil {
+		panic(fmt.Sprintf("failed to mark the stateless flag as deprecated: %v", err))
+	}
+
 	// Set version and name
 	serveOpts.Version = Version()
 	serveOpts.Name = name

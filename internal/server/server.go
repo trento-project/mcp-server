@@ -27,11 +27,17 @@ type ServeOptions struct {
 	Name                  string              `mapstructure:"-"`
 	OASPath               []string            `mapstructure:"OAS_PATH"`
 	Port                  int                 `mapstructure:"PORT"`
-	Stateless             bool                `mapstructure:"STATELESS"`
+	Stateful              bool                `mapstructure:"STATEFUL"`
 	TagFilter             []string            `mapstructure:"TAG_FILTER"`
 	Transport             utils.TransportType `mapstructure:"TRANSPORT"`
 	TrentoURL             string              `mapstructure:"TRENTO_URL"`
 	Version               string              `mapstructure:"-"`
+}
+
+// isStateful reports whether the server runs in the stateful (session-based) mode.
+// The deprecated SSE transport is inherently session-based, so it always runs stateful.
+func (o *ServeOptions) isStateful() bool {
+	return o.Stateful || o.Transport == utils.TransportSSE
 }
 
 // Serve is the root command that is run when no other sub-commands are present.

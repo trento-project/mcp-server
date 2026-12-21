@@ -643,10 +643,10 @@ For the complete reference, including command-line flags and detailed examples, 
 |`streamable`
 |The protocol to use: "streamable" or "sse".
 
-|`STATELESS`
+|`STATEFUL`
 |`false`
-|Enable MCP protocol 2026-07-28 stateless mode. Cannot be combined with `TRANSPORT=sse`. See
-xref:../Trento MCP Server documentation/configuration-options.adoc#sec-mcp-stateless-mode[Stateless Mode].
+|Enable the stateful (session-based) mode instead of the default MCP protocol 2026-07-28 stateless mode. Always enabled when `TRANSPORT=sse`. See
+xref:../Trento MCP Server documentation/configuration-options.adoc#sec-mcp-stateful-mode[Stateless and Stateful Modes].
 
 |`TAG_FILTER`
 |`["MCP"]`

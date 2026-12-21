@@ -50,6 +50,7 @@ const (
 	defaultHealthPort            = 8080
 	defaultInsecureSkipTLSVerify = false
 	defaultPort                  = 5000
+	defaultStateful              = false
 	defaultStateless             = false
 	defaultTrentoURL             = ""
 	defaultVerbosity             = "info"
@@ -64,6 +65,7 @@ const (
 	configKeyInsecureSkipTLSVerify = "INSECURE_SKIP_TLS_VERIFY"
 	configKeyOASPath               = "OAS_PATH"
 	configKeyPort                  = "PORT"
+	configKeyStateful              = "STATEFUL"
 	configKeyStateless             = "STATELESS"
 	configKeyTagFilter             = "TAG_FILTER"
 	configKeyTransport             = "TRANSPORT"
@@ -170,12 +172,19 @@ func flagConfigs() []utils.FlagConfig {
 			Description:  "The port on which to run the MCP server",
 		},
 		{
+			Key:          configKeyStateful,
+			DefaultValue: defaultStateful,
+			FlagType:     utils.FlagTypeBool,
+			FlagName:     "stateful",
+			Description:  "Enable MCP protocol stateful (session-based) mode; always enabled by --transport sse",
+		},
+		{
 			Key:          configKeyStateless,
 			DefaultValue: defaultStateless,
 			FlagType:     utils.FlagTypeBool,
 			FlagName:     "stateless",
 			Short:        "s",
-			Description:  "Enable MCP protocol stateless mode; cannot be combined with --transport sse",
+			Description:  "Deprecated and ignored: stateless is the default mode",
 		},
 		{
 			Key:          configKeyTagFilter,
@@ -251,11 +260,9 @@ func configureCLI(_ *cobra.Command, _ []string) error {
 		return errors.New("either a Trento URL or at least one OAS path must be provided")
 	}
 
-	// The deprecated SSE transport cannot be used together with stateless mode.
-	if serveOpts.Stateless && serveOpts.Transport == utils.TransportSSE {
-		return errors.New(
-			"the sse transport is deprecated and cannot be used together with --stateless; use --transport streamable",
-		)
+	// The deprecated stateless setting is ignored, but it must not contradict the stateful one.
+	if serveOpts.Stateful && viper.GetBool(configKeyStateless) {
+		return errors.New("--stateless (deprecated) and --stateful cannot be used together; remove --stateless")
 	}
 
 	return nil
