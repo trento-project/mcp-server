@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -222,73 +221,9 @@ func handleToolsRegistration(
 	return srv, allTools, nil
 }
 
-// FixArrayQueryParameters corrects array query parameters from stringified format to exploded format.
-// TODO(TRNT-4420): this fix belongs to openapi-mcp library, but in the meantime we apply it here
-//
-// Query parameters default to style=form with explode=true, which means:
-// - Correct format: severity=debug&severity=info&severity=warning&severity=critical
-// - Incorrect format: severity=%5Bdebug+info+warning+critical%5D (stringified as [debug info warning critical])
-//
-// Examples:
-// - Input (wrong):  severity=%5Bdebug+info+warning+critical%5D
-// - Output (fixed): severity=debug&severity=info&severity=warning&severity=critical
-//
-// See https://spec.openapis.org/oas/latest#style-examples
-func FixArrayQueryParameters(u *url.URL) {
-	query := u.Query()
-	newQuery := url.Values{}
-
-	for key, values := range query {
-		// Check if this is a single value that looks like a stringified array: [value1 value2 value3]
-		if len(values) == 1 && strings.HasPrefix(values[0], "[") && strings.HasSuffix(values[0], "]") {
-			// Remove the brackets and split by whitespace
-			content := strings.TrimPrefix(strings.TrimSuffix(values[0], "]"), "[")
-			if content != "" {
-				// Split by whitespace and add as exploded parameters
-				items := strings.FieldsSeq(content)
-				for item := range items {
-					newQuery.Add(key, item)
-				}
-			}
-		} else {
-			// Keep non-array parameters as-is
-			for _, v := range values {
-				newQuery.Add(key, v)
-			}
-		}
-	}
-
-	u.RawQuery = newQuery.Encode()
-}
-
 func registerToolsFromSpec(srv *mcp.Server, oasDoc *openapi3.T, serveOpts *ServeOptions) []string {
 	// Extract the API operations.
 	operations := openapi2mcp.ExtractOpenAPIOperations(oasDoc)
-
-	// TODO(agamez): Pre-filter operations by tag intersection to avoid relying on external library filtering.
-	//nolint:lll
-	// see https://github.com/jedisct1/openapi-mcp/blob/7fc6e6013a413754e52fbac2197f8027c68040f9/pkg/openapi2mcp/register.go#L901
-	if len(serveOpts.TagFilter) > 0 {
-		filteredOperations := []openapi2mcp.OpenAPIOperation{}
-
-		for _, op := range operations {
-			matched := false
-
-			for _, x := range serveOpts.TagFilter {
-				if slices.Contains(op.Tags, x) {
-					matched = true
-
-					break
-				}
-			}
-
-			if matched {
-				filteredOperations = append(filteredOperations, op)
-			}
-		}
-
-		operations = filteredOperations
-	}
 
 	// Create an HTTP client with TLS configuration for tool execution
 	httpClient := &http.Client{
@@ -302,7 +237,7 @@ func registerToolsFromSpec(srv *mcp.Server, oasDoc *openapi3.T, serveOpts *Serve
 	}
 
 	opts := &openapi2mcp.ToolGenOptions{
-		TagFilter:               nil,   // TODO(agamez): revert back to "serveOpts.TagFilter," once we can.
+		TagFilter:               serveOpts.TagFilter,
 		ConfirmDangerousActions: false, // TODO(agamez): not really working IRL, make it configurable?
 		RequestHandler: func(req *http.Request) (*http.Response, error) {
 			// Validate the request URL to mitigate SSRF (gosec G704).
@@ -314,10 +249,6 @@ func registerToolsFromSpec(srv *mcp.Server, oasDoc *openapi3.T, serveOpts *Serve
 			if err != nil {
 				return nil, err
 			}
-
-			// Fix array query parameters that openapi-mcp encodes incorrectly
-			// Converts stringified format [value1 value2] to exploded format value1&param=value2
-			FixArrayQueryParameters(req.URL)
 
 			// Use the client's transport RoundTrip to avoid opaque Do sinks and automatic redirects.
 			transport := httpClient.Transport

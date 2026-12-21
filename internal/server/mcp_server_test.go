@@ -398,6 +398,9 @@ func TestWithAuthMiddlewareLegacySessionCaching(t *testing.T) {
 		_ = streamableServer.Shutdown(context.Background()) //nolint:usetesting
 	}()
 
+	// The server listens in a goroutine, so wait until it accepts connections.
+	waitForServerReady(t, mcpURL, 5*time.Second)
+
 	post := func(body string, headers map[string]string) *http.Response {
 		req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, mcpURL, strings.NewReader(body))
 		require.NoError(t, reqErr)
@@ -1888,8 +1891,6 @@ func createOASContentWithServer(t *testing.T, operationID, tag, serverURL string
 
 // TestComplexQueryParameters ensures the serialization for query parameters is the proper one.
 // See https://spec.openapis.org/oas/latest#style-examples
-// TODO(TRNT-4420): the openapi-mcp library should support all styles/explode combinations,
-// but currently we added FixArrayQueryParameters to convert to exploded format before reaching the upstream API.
 //
 //nolint:goconst
 func TestComplexQueryParameters(t *testing.T) {
@@ -1913,41 +1914,41 @@ func TestComplexQueryParameters(t *testing.T) {
 			arrayParamValues: []string{"error"},
 			expectedRawQuery: "level=error",
 		},
-		// Array serialization - other styles (regression tests: openapi-mcp currently encodes all as form+explode=true)
+		// Array serialization - other styles
 		{
-			name:             "array form explode=false (currently: form explode=true, future: comma-separated)",
+			name:             "array form explode=false (comma-separated)",
 			arrayParamValues: []string{"blue", "black", "brown"},
 			style:            "form",
 			explode:          ptr(false),
-			expectedRawQuery: "color=blue&color=black&color=brown", // TODO: change to "color=blue,black,brown" when supported
+			expectedRawQuery: "color=blue%2Cblack%2Cbrown",
 		},
 		{
-			name:             "array spaceDelimited (currently: form explode=true, future: space-separated)",
+			name:             "array spaceDelimited (space-separated)",
 			arrayParamValues: []string{"blue", "black", "brown"},
 			style:            "spaceDelimited",
-			expectedRawQuery: "color=blue&color=black&color=brown", // TODO: change to "color=blue%20black%20brown" when supported
+			expectedRawQuery: "color=blue+black+brown",
 		},
 		{
-			name:             "array pipeDelimited (currently: form explode=true, future: pipe-separated)",
+			name:             "array pipeDelimited (pipe-separated)",
 			arrayParamValues: []string{"blue", "black", "brown"},
 			style:            "pipeDelimited",
-			expectedRawQuery: "color=blue&color=black&color=brown", // TODO: change to "color=blue%7Cblack%7Cbrown" when supported
+			expectedRawQuery: "color=blue%7Cblack%7Cbrown",
 		},
 		{
-			name:             "array spaceDelimited explode=true (spec: n/a, currently: form explode=true)",
+			name:             "array spaceDelimited explode=true (spec: n/a, handled as form explode=true)",
 			arrayParamValues: []string{"blue", "black", "brown"},
 			style:            "spaceDelimited",
 			explode:          ptr(true),
 			expectedRawQuery: "color=blue&color=black&color=brown", // Undefined by spec, handled as form explode=true
 		},
 		{
-			name:             "array pipeDelimited explode=true (spec: n/a, currently: form explode=true)",
+			name:             "array pipeDelimited explode=true (spec: n/a, handled as form explode=true)",
 			arrayParamValues: []string{"blue", "black", "brown"},
 			style:            "pipeDelimited",
 			explode:          ptr(true),
 			expectedRawQuery: "color=blue&color=black&color=brown", // Undefined by spec, handled as form explode=true
 		},
-		// Object serialization (passed as arrays, openapi-mcp encodes as form+explode=true)
+		// Object serialization (passed as arrays)
 		{
 			name:             "object form explode=true - key-value pairs",
 			arrayParamValues: []string{"R", "100", "G", "200", "B", "150"},
@@ -1956,43 +1957,43 @@ func TestComplexQueryParameters(t *testing.T) {
 			expectedRawQuery: "color=R&color=100&color=G&color=200&color=B&color=150",
 		},
 		{
-			name:             "object form explode=false (currently: form explode=true, future: comma-separated)",
+			name:             "object form explode=false (comma-separated)",
 			arrayParamValues: []string{"R", "100", "G", "200", "B", "150"},
 			style:            "form",
 			explode:          ptr(false),
-			expectedRawQuery: "color=R&color=100&color=G&color=200&color=B&color=150", // TODO: change to "color=R,100,G,200,B,150" when supported
+			expectedRawQuery: "color=R%2C100%2CG%2C200%2CB%2C150",
 		},
 		{
-			name:             "object spaceDelimited (currently: form explode=true, future: space-separated)",
+			name:             "object spaceDelimited (space-separated)",
 			arrayParamValues: []string{"R", "100", "G", "200"},
 			style:            "spaceDelimited",
-			expectedRawQuery: "color=R&color=100&color=G&color=200", // TODO: change to "color=R%20100%20G%20200" when supported
+			expectedRawQuery: "color=R+100+G+200",
 		},
 		{
-			name:             "object pipeDelimited (currently: form explode=true, future: pipe-separated)",
+			name:             "object pipeDelimited (pipe-separated)",
 			arrayParamValues: []string{"R", "100", "G", "200"},
 			style:            "pipeDelimited",
-			expectedRawQuery: "color=R&color=100&color=G&color=200", // TODO: change to "color=R%7C100%7CG%7C200" when supported
+			expectedRawQuery: "color=R%7C100%7CG%7C200",
 		},
 		{
-			name:             "object spaceDelimited explode=true (spec: n/a, currently: form explode=true)",
+			name:             "object spaceDelimited explode=true (spec: n/a, handled as form explode=true)",
 			arrayParamValues: []string{"R", "100", "G", "200"},
 			style:            "spaceDelimited",
 			explode:          ptr(true),
 			expectedRawQuery: "color=R&color=100&color=G&color=200", // Undefined by spec, handled as form explode=true
 		},
 		{
-			name:             "object pipeDelimited explode=true (spec: n/a, currently: form explode=true)",
+			name:             "object pipeDelimited explode=true (spec: n/a, handled as form explode=true)",
 			arrayParamValues: []string{"R", "100", "G", "200"},
 			style:            "pipeDelimited",
 			explode:          ptr(true),
 			expectedRawQuery: "color=R&color=100&color=G&color=200", // Undefined by spec, handled as form explode=true
 		},
 		{
-			name:             "object deepObject (currently: form explode=true, future: bracket notation)",
+			name:             "object deepObject (array input, comma-separated)",
 			arrayParamValues: []string{"R", "100", "G", "200"},
 			style:            "deepObject",
-			expectedRawQuery: "color=R&color=100&color=G&color=200", // TODO: change to "color%5BR%5D=100&color%5BG%5D=200" when supported
+			expectedRawQuery: "color=R%2C100%2CG%2C200", // TODO: use an object input to get "color%5BR%5D=100&color%5BG%5D=200"
 		},
 	}
 
@@ -2092,12 +2093,14 @@ func TestComplexQueryParameters(t *testing.T) {
 			require.NotContains(t, rawQuery, "%5D", "Should not contain encoded ]")
 			require.NotContains(t, rawQuery, "[", "Should not contain [")
 			require.NotContains(t, rawQuery, "]", "Should not contain ]")
-			require.Contains(t, rawQuery, tt.expectedRawQuery, "Query should match expected format")
+			require.Equal(t, tt.expectedRawQuery, rawQuery, "Query should match expected format")
 
 			// Validate array values are present in query
 			queryValues := capturedRequest.URL.Query()
 			actualArrayValues := queryValues[paramName]
-			require.Equal(t, tt.arrayParamValues, actualArrayValues, "Array parameter values should match")
+			expectedQueryValues, err := url.ParseQuery(tt.expectedRawQuery)
+			require.NoError(t, err)
+			require.Equal(t, expectedQueryValues[paramName], actualArrayValues, "Array parameter values should match")
 		})
 	}
 }
